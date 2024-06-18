@@ -367,6 +367,15 @@ class TaskResult(BaseModel):
     result: str
     is_success: bool
 
+    # 额外添加的成员
+    send_to: str = "<all>"
+    cause_by: str = Field(default="", validate_default=True)
+
+    @field_validator("cause_by", mode="before")
+    @classmethod
+    def check_cause_by(cls, cause_by: Any) -> str:
+        return any_to_str(cause_by if cause_by else import_class("UserRequirement", "metagpt.actions.add_requirement"))
+
 
 class Plan(BaseModel):
     goal: str
@@ -538,11 +547,19 @@ class MessageQueue(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     _queue: Queue = PrivateAttr(default_factory=Queue)
+    _sync_test_queue: List = []
+
+    def dump_sync(self):
+        ret = ""
+        for i in self._sync_test_queue:
+            ret += i.json() + ",\n"
+        return ret  # self._sync_test_queue.copy()
 
     def pop(self) -> Message | None:
         """Pop one message from the queue."""
         try:
             item = self._queue.get_nowait()
+            self._sync_test_queue.pop()
             if item:
                 self._queue.task_done()
             return item
@@ -557,11 +574,13 @@ class MessageQueue(BaseModel):
             if not msg:
                 break
             ret.append(msg)
+        self._sync_test_queue = []
         return ret
 
     def push(self, msg: Message):
         """Push a message into the queue."""
         self._queue.put_nowait(msg)
+        self._sync_test_queue.append(msg)
 
     def empty(self):
         """Return true if the queue is empty."""

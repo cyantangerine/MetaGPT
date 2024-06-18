@@ -6,7 +6,7 @@ from metagpt.roles import Engineer
 from metagpt.team import Team
 from metagpt.roles.di.data_interpreter import DataInterpreter
 from metagpt.utils.recovery_util import save_history
-from .role.evaluation import EvaluationAgent
+from eda.role.evaluator import EvaluationAgent
 
 # app = typer.Typer()
 #

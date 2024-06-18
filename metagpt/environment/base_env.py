@@ -187,7 +187,8 @@ class Environment(ExtEnv):
         for role, addrs in self.member_addrs.items():
             if is_send_to(message, addrs):
                 role.put_message(message)
-                logger.debug(f"current message send to {role.name}, where role's memory is {role.rc.memory.get()}\n the buffer is {role.rc.msg_buffer.dump()}")
+
+                logger.debug(f"current message send to {role.name}, where role's memory is {role.rc.memory.get()}, the buffer is {role.rc.msg_buffer.dump_sync()}")
                 found = True
         if not found:
             logger.warning(f"Message no recipients: {message.dump()}")

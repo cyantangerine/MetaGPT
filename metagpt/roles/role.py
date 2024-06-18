@@ -376,6 +376,7 @@ class Role(SerializationMixin, ContextMixin, BaseModel):
             self._set_state(self.rc.state + 1)
             return self.rc.state >= 0 and self.rc.state < len(self.actions)
 
+        # plan to act
         prompt = self._get_prefix()
         prompt += STATE_TEMPLATE.format(
             history=self.rc.history,
@@ -396,6 +397,7 @@ class Role(SerializationMixin, ContextMixin, BaseModel):
             if next_state == -1:
                 logger.info(f"End actions with {next_state=}")
         self._set_state(next_state)
+        logger.info(f"{self.profile} actions state planned to {next_state=}")
         return True
 
     async def _act(self) -> Message:
