@@ -11,6 +11,22 @@ from metagpt.roles.role import RoleReactMode
 from metagpt.schema import Message
 from .task_extends import QuestionExtendsAction
 
+# todo 修改
+TASK_BUILD_PROMPT = """
+# User Requirement
+{user_requirement}
+# Context
+{context}
+
+Output a json following the format:
+```json
+{{
+    "thoughts": str = "Thoughts on current situation, reflect on how you should proceed to fulfill the user requirement",
+    "state": bool = "Decide whether you need to take more actions to complete the user requirement. Return true if you think so. Return false if you think the requirement has been completely fulfilled."
+}}
+```
+"""
+
 class TaskBuilderResult(BaseModel):
     topic: str = ""
     content: str = ""

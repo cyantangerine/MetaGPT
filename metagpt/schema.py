@@ -367,14 +367,14 @@ class TaskResult(BaseModel):
     result: str
     is_success: bool
 
-    # 额外添加的成员
-    send_to: str = "<all>"
-    cause_by: str = Field(default="", validate_default=True)
-
-    @field_validator("cause_by", mode="before")
-    @classmethod
-    def check_cause_by(cls, cause_by: Any) -> str:
-        return any_to_str(cause_by if cause_by else import_class("UserRequirement", "metagpt.actions.add_requirement"))
+    # # 额外添加的成员
+    # send_to: str = "<all>"
+    # cause_by: str = Field(default="", validate_default=True)
+    #
+    # @field_validator("cause_by", mode="before")
+    # @classmethod
+    # def check_cause_by(cls, cause_by: Any) -> str:
+    #     return any_to_str(cause_by if cause_by else import_class("UserRequirement", "metagpt.actions.add_requirement"))
 
 
 class Plan(BaseModel):
