@@ -93,9 +93,9 @@ TOOL_REGISTRY = ToolRegistry()
 
 def register_tool(tags: list[str] = None, schema_path: str = "", **kwargs):
     """register a tool to registry"""
-
     def decorator(cls):
         # Get the file path where the function / class is defined and the source code
+        logger.debug("Registering tool {}".format(cls.__name__))
         file_path = inspect.getfile(cls)
         if "metagpt" in file_path:
             # split to handle ../metagpt/metagpt/tools/... where only metapgt/tools/... is needed

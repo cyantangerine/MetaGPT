@@ -32,7 +32,7 @@ from metagpt.utils.common import CodeParser
 
 class ReaderResult(BaseModel):
     topic: str = ""
-    content: str = ""
+    data_description: str = ""
 
 
 class DataReadAction(Action):
@@ -65,22 +65,20 @@ class DataReader(Role):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        # self._set_react_mode(RoleReactMode.BY_ORDER.value, len(self.actions))
-
-    async def _think(self) -> int:
-        logger.info("Starting data reader think")
-        return await super()._think()
 
     async def react(self) -> Message:
         msg = await super().react()
         logger.debug(f"{self.profile} React, msg:" + msg.dump())
 
+
+
+        # todo 暂未完成 需要对分析出的数据进行总结才能给到下个模块
         # logger.info(f"{self._setting}: to do ReadDataAction")
         # todo = DataReadAction()
-        # msg = self.rc.memory.get(k=1)[0]
-        # memtotal = ",".join((str(i.dump())) for i in self.rc.memory.get())
-        # logger.debug("actlog-message: [" + memtotal + "]")
+        memtotal = ",".join((str(i.dump())) for i in self.rc.memory.get())
+        logger.debug("actlog-message: [" + memtotal + "]")
         #
+        # msg.content
         # if isinstance(todo, DataReadAction):
         #     if msg.check_cause_by(UserRequirement):
         #         topic = msg.content
@@ -97,9 +95,14 @@ class DataReader(Role):
         # logger.debug(f"{self._setting}: done {self.rc.todo}({self.rc.todo.name})" + "-actlog-result:" + ret.dump())
         # return ret
 
-        # 临时使用
+        # TODO 临时使用
+        topic = self.rc.memory.get()[0].content
+        logger.info(topic)
+        oldc = msg.content
         msg.send_to = "B"
         msg.cause_by = DataReadAction
+        msg.content = topic
+        msg.instruct_content = ReaderResult(topic=topic, data_description=oldc)
         return msg
 
     @model_validator(mode="after")

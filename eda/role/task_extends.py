@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import json
+from typing import List
+
 from pydantic import BaseModel
 
+from examples.build_customized_multi_agents import parse_code
 from .data_reader import DataReadAction, ReaderResult
 from metagpt.actions import Action
 from metagpt.actions.add_requirement import UserRequirement
@@ -11,34 +15,43 @@ from metagpt.roles.role import RoleReactMode
 from metagpt.schema import Message
 
 REACT_THINK_PROMPT = """
+You should give a plan to fulfill the user requirements by steps, which should be output an JSON Array.
 # User Requirement
 {user_requirement}
-# Context
+# Data Description
 {context}
 
 Output a json following the format:
 ```json
 {{
-    "thoughts": str = "Thoughts on current situation, reflect on how you should proceed to fulfill the user requirement",
-    "state": bool = "Decide whether you need to take more actions to complete the user requirement. Return true if you think so. Return false if you think the requirement has been completely fulfilled."
+    "thoughts": Array[str] = "Every item of array is a thought on current situation, reflect on how you should proceed to fulfill the user requirement step by step"
 }}
 ```
 """
 
+
+# "state": bool = "Decide whether you need to take more actions to complete the user requirement. Return true if you think so. Return false if you think the requirement has been completely fulfilled."
+
 class AnalyzerResult(BaseModel):
     topic: str = ""
-    content: str = ""
+    task_list: List[str] = ""
 
 
 class QuestionExtendsAction(Action):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-    async def run(self, topic: str):
-        # prompt = REACT_THINK_PROMPT.format(user_requirement=topic, instruction=instruction)
-        # rsp = await self._aask(prompt)
-        logger.info("[QuesExtend] done")
-        return f"QuesExtend成功：{topic}"
+    async def run(self, topic: str, data_description: str) -> List[str]:
+        prompt = REACT_THINK_PROMPT.format(user_requirement=topic, context=data_description)
+        rsp = await self._aask(prompt)
+        logger.info(f"[QuesExtend] done. {rsp=}")
+        try:
+            tasks_list = json.loads(rsp)["thoughts"]
+        except Exception as e:
+            logger.error(f"[QuesExtend] 转换为任务列表失败")
+            raise e
+        return tasks_list  # f"QuesExtend成功：{topic}"
+
 
 class TaskExtender(Role):
     name: str = "B"
@@ -64,13 +77,15 @@ class TaskExtender(Role):
         logger.debug("actlog-message:" + str(self.rc.memory.get()))
 
         if isinstance(todo, QuestionExtendsAction):
-            if msg.check_cause_by( DataReadAction):
-                topic = msg.content
+            if msg.check_cause_by(DataReadAction) and isinstance(msg.instruct_content, ReaderResult):
+                ic = msg.instruct_content
+                topic = ic.topic
+                data_description = ic.data_description
             else:
                 raise Exception("错误的watch")
-            reader_res = await todo.run(topic)
+            task_list = await todo.run(topic, data_description)
             ret = Message(
-                content=topic, instruct_content=AnalyzerResult(content=reader_res, topic=topic), role=self.profile,
+                content=topic, instruct_content=AnalyzerResult(task_list=task_list, topic=topic), role=self.profile,
                 send_to="C",
                 cause_by=todo
             )
