@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel
+
 from pydantic import Field, model_validator
 
-from metagpt.actions import Action
+from eda.action import TaskRunAction
 from metagpt.actions.di.ask_review import ReviewConst
 from metagpt.actions.di.execute_nb_code import ExecuteNbCode
 from metagpt.actions.di.write_analysis_code import CheckData, WriteAnalysisCode
@@ -16,29 +16,14 @@ from metagpt.schema import Message
 from metagpt.schema import Task, TaskResult
 from metagpt.strategy.task_type import TaskType
 from metagpt.tools.tool_recommend import BM25ToolRecommender, ToolRecommender
-from .task_builder import TaskBuildAction, TaskBuilderResult
-
-
-class RunnerResult(BaseModel):
-    topic: str = ""
-    content: str = ""
-
-
-class TaskRunAction(Action):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
-    async def run(self, topic: str):
-        # prompt = PROMPT_TEMPLATE.format(topic=topic, instruction=instruction)
-        # rsp = await self._aask(prompt)
-        logger.info("[TaskRunAction] done")
-        return f"TaskRunAction：{topic}"
+from eda.action import TaskBuildAction
+from eda.schema import TaskBuilderResult
 
 
 class TaskRunner(Role):
     name: str = "D"
     profile: str = "TaskRunner"
-    goal: str = "Read the data and give some description"
+    goal: str = "Solve the task and give some description"
     constraints: str = "Ensure accuracy and relevance of information"
     language: str = "zh-cn"
 
@@ -46,7 +31,7 @@ class TaskRunner(Role):
     use_plan: bool = True
     use_reflection: bool = False
     execute_code: ExecuteNbCode = Field(default_factory=ExecuteNbCode, exclude=True)
-    tools: list[str] = []  # Use special symbol ["<all>"] to indicate use of all registered tools
+    tools: list[str] = ["<all>"]  # Use special symbol ["<all>"] to indicate use of all registered tools
     tool_recommender: ToolRecommender = None
     react_mode: Literal["plan_and_act", "react"] = "plan_and_act"
     max_react_loop: int = 10  # used for react mode
@@ -57,34 +42,6 @@ class TaskRunner(Role):
     async def _think(self) -> int:
         logger.info(f"Starting {self.profile} think")
         return await super()._think()
-
-    async def _act(self) -> Message: # not in used
-        logger.info(f"{self._setting}: to do {self.rc.todo}({self.rc.todo.name})")
-        todo = self.rc.todo
-        msg = self.rc.memory.get(k=1)[0]
-        logger.debug("actlog-message:" + str(self.rc.memory.get()))
-
-        if isinstance(todo, TaskRunAction):
-            if msg.check_cause_by(TaskBuildAction) and isinstance(msg.instruct_content, TaskBuilderResult):
-                ic = msg.instruct_content
-                topic = ic.topic
-                tasks = ic.tasks
-                steps = ic.steps # 暂未使用
-            else:
-                raise Exception("错误的watch")
-
-            for i,task in enumerate(tasks):
-                task
-            reader_res = await todo.run(topic)
-            ret = Message(
-                content=topic, instruct_content=RunnerResult(content=reader_res, topic=topic), role=self.profile,
-                send_to="E", cause_by=todo
-            )
-        else:
-            raise Exception("未知动作")
-        self.rc.memory.add(ret)
-        logger.debug(f"{self._setting}: done {self.rc.todo}({self.rc.todo.name})" + "-actlog-result:" + ret.dump())
-        return ret
 
     async def react(self) -> Message:
         msg = await super().react()
@@ -97,8 +54,8 @@ class TaskRunner(Role):
     def set_plan_and_tool(self):
         logger.info("Setting plan and tool")
         self._watch([TaskBuildAction])
-        #self.set_actions([TaskRunAction])
-        #self._set_react_mode(RoleReactMode.BY_ORDER.value, len(self.actions))
+        # self.set_actions([TaskRunAction])
+        # self._set_react_mode(RoleReactMode.BY_ORDER.value, len(self.actions))
         self.use_plan = (
                 self.react_mode == "plan_and_act"
         )  # create a flag for convenience, overwrite any passed-in value
@@ -106,7 +63,6 @@ class TaskRunner(Role):
             self.tool_recommender = BM25ToolRecommender(tools=self.tools)
         self.set_actions([WriteAnalysisCode])
         self._set_state(0)
-        self._watch([UserRequirement])
         # self.set_actions([DataReadAction])
         self._set_react_mode(self.react_mode, self.max_react_loop, self.auto_run)
         logger.info("[DataReadAction] set react mode")
@@ -118,8 +74,17 @@ class TaskRunner(Role):
 
     async def _plan_and_act(self) -> Message:
         try:
+            msg = self.rc.memory.get()[-1]
+            if isinstance(msg.instruct_content, TaskBuilderResult):
+                ic = msg.instruct_content
+                msg.content = '''
+                    topic: {tp}, your task: {tk}
+                '''.format(tp=ic.topic, tk=ic.tasks[ic.current_task])
+            # 取出goal，传递给planner
             rsp = await super()._plan_and_act()
             await self.execute_code.terminate()
+            rsp.send_to = "C"  # 回调
+            rsp.cause_by = TaskRunAction
             return rsp
         except Exception as e:
             await self.execute_code.terminate()
@@ -128,10 +93,8 @@ class TaskRunner(Role):
     async def _act_on_task(self, current_task: Task) -> TaskResult:
         """Useful in 'plan_and_act' mode. Wrap the output in a TaskResult for review and confirmation."""
         logger.info(f"acting on task {current_task.json()}")
-
         code, result, is_success = await self._write_and_exec_code()
-        # code, result, is_success = "1+1", "2", True
-        task_result = TaskResult(code=code, result=result, is_success=is_success, send_to="B", cause_by=DataReadAction)
+        task_result = TaskResult(code=code, result=result, is_success=is_success)
         return task_result
 
     async def _write_and_exec_code(self, max_retry: int = 3):
@@ -210,8 +173,9 @@ class TaskRunner(Role):
             TaskType.MODEL_TRAIN.type_name,
         ]
         ):
+            logger.info("not need to check the data: {0}".format(self.planner.plan.dict()))
             return
-        logger.info("Check updated data")
+        logger.info("Check updated data: {0}".format(self.planner.plan.dict()))
         code = await CheckData().run(self.planner.plan)
         if not code.strip():
             return
@@ -220,3 +184,5 @@ class TaskRunner(Role):
             print(result)
             data_info = DATA_INFO.format(info=result)
             self.working_memory.add(Message(content=data_info, role="user", cause_by=CheckData))
+
+            # todo 这里可以考虑添加tools

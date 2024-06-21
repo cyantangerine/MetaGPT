@@ -1,62 +1,18 @@
 from __future__ import annotations
 
-import json
-from typing import List
-
-from pydantic import BaseModel
-
-from examples.build_customized_multi_agents import parse_code
-from .data_reader import DataReadAction, ReaderResult
-from metagpt.actions import Action
-from metagpt.actions.add_requirement import UserRequirement
+from eda.action import DataReadAction
+from eda.schema import ReaderResult, AnalyzerResult
 from metagpt.logs import logger
 from metagpt.roles import Role
 from metagpt.roles.role import RoleReactMode
 from metagpt.schema import Message
-
-REACT_THINK_PROMPT = """
-You should give a plan to fulfill the user requirements by steps, which should be output an JSON Array.
-# User Requirement
-{user_requirement}
-# Data Description
-{context}
-
-Output a json following the format:
-```json
-{{
-    "thoughts": Array[str] = "Every item of array is a thought on current situation, reflect on how you should proceed to fulfill the user requirement step by step"
-}}
-```
-"""
-
-
-# "state": bool = "Decide whether you need to take more actions to complete the user requirement. Return true if you think so. Return false if you think the requirement has been completely fulfilled."
-
-class AnalyzerResult(BaseModel):
-    topic: str = ""
-    task_list: List[str] = ""
-
-
-class QuestionExtendsAction(Action):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
-    async def run(self, topic: str, data_description: str) -> List[str]:
-        prompt = REACT_THINK_PROMPT.format(user_requirement=topic, context=data_description)
-        rsp = await self._aask(prompt)
-        logger.info(f"[QuesExtend] done. {rsp=}")
-        try:
-            tasks_list = json.loads(rsp)["thoughts"]
-        except Exception as e:
-            logger.error(f"[QuesExtend] 转换为任务列表失败")
-            raise e
-        return tasks_list  # f"QuesExtend成功：{topic}"
+from eda.action import QuestionExtendsAction
 
 
 class TaskExtender(Role):
     name: str = "B"
     profile: str = "TaskDivider"
-    goal: str = "Read the data and give some description"
+    goal: str = "Read the topic and give some tasks"
     constraints: str = "Ensure accuracy and relevance of information"
     language: str = "zh-cn"
 

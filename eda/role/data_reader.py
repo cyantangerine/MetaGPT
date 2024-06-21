@@ -1,6 +1,8 @@
 from __future__ import annotations
 from pydantic import BaseModel
 
+from eda.action import DataReadAction
+from eda.schema import ReaderResult
 from metagpt.actions.add_requirement import UserRequirement
 from metagpt.actions import Action
 from metagpt.actions.research import get_research_system_text
@@ -30,22 +32,7 @@ from metagpt.utils.common import CodeParser
 
 
 
-class ReaderResult(BaseModel):
-    topic: str = ""
-    data_description: str = ""
 
-
-class DataReadAction(Action):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-
-    async def run(self, topic: str):
-        logger.info("[DataReadAction] topic={}".format(topic))
-
-        # prompt = PROMPT_TEMPLATE.format(topic=topic, instruction=instruction)
-        # rsp = await self._aask(prompt)
-        logger.info("[DataReadAction] done")
-        return f"读数据成功：{topic}"
 
 
 class DataReader(Role):

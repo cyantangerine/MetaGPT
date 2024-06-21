@@ -30,11 +30,12 @@ async def main(
     for i in roles:
         save_history(role=i, save_dir=i.profile)
 
-if __name__ == '__main__':
-    #data_path = ("C:/Users/wbx/Desktop/GitHub/metaagent/input/tianchi_mum_baby.csv" + "和"                 + "C:/Users/wbx/Desktop/GitHub/metaagent/input/tianchi_mum_baby_trade_history.csv")
-    #topic = "这是一些淘宝母婴购物数据，请使用探索性数据分析给出一些数据洞察，并给出报告。注意：只能使用给出的数据，但方法可网上搜索。数据文件：" + data_path
 
-    topic =  "请分步求解：log2(2^4 + 8)"
+if __name__ == '__main__':
+    # data_path = ("C:/Users/wbx/Desktop/GitHub/metaagent/input/tianchi_mum_baby.csv" + "和"                 + "C:/Users/wbx/Desktop/GitHub/metaagent/input/tianchi_mum_baby_trade_history.csv")
+    # topic = "这是一些淘宝母婴购物数据，请使用探索性数据分析给出一些数据洞察，并给出报告。注意：只能使用给出的数据，但方法可网上搜索。数据文件：" + data_path
+
+    topic = "请分步求解：log2(2^4 + 8)"
     tasks = [
         asyncio.ensure_future(main(topic))
     ]
