@@ -80,6 +80,9 @@ class TaskRunner(Role):
                 msg.content = '''
                     topic: {tp}, your task: {tk}
                 '''.format(tp=ic.topic, tk=ic.tasks[ic.current_task])
+                logger.info("[Runner] plan and act message: {}".format(ic.tasks[ic.current_task]))
+            else:
+                raise Exception("错误的调用")
             # 取出goal，传递给planner
             rsp = await super()._plan_and_act()
             await self.execute_code.terminate()
@@ -87,6 +90,7 @@ class TaskRunner(Role):
             rsp.cause_by = TaskRunAction
             return rsp
         except Exception as e:
+            logger.error(e)
             await self.execute_code.terminate()
             raise e
 
@@ -146,7 +150,7 @@ class TaskRunner(Role):
             plan_status: str = "",
             tool_info: str = "",
     ):
-        todo = self.rc.todo  # todo is WriteAnalysisCode
+        todo = WriteAnalysisCode() # self.rc.todo  # todo is WriteAnalysisCode
         logger.info(f"ready to {todo.name}")
         use_reflection = counter > 0 and self.use_reflection  # only use reflection after the first trial
 

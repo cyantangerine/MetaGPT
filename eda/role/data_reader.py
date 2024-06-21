@@ -38,7 +38,7 @@ from metagpt.utils.common import CodeParser
 class DataReader(Role):
     name: str = "A"
     profile: str = "DataAnalyzer"
-    goal: str = "Read the data and give some description"
+    goal: str = "You are a first step to achieve user's requirements. You need to execute the data cleaning and data preprocessing. This includes but not limited: identify and address missing values in the generated datasets; use pandas dataframe to convert the dataset's columns to format that easier to analyse and deal with; discern outliers in data columns; generate new features for enhancing data analysis."
     constraints: str = "Ensure accuracy and relevance of information"
     language: str = "zh-cn"
     auto_run: bool = True
