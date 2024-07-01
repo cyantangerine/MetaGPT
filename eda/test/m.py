@@ -1,0 +1,2 @@
+import os
+print([i for i in os.environ.keys()])
